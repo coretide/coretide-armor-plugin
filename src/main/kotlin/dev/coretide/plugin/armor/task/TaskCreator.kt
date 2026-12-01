@@ -18,6 +18,7 @@ import dev.coretide.plugin.armor.configurator.DetektConfigurator
 import dev.coretide.plugin.armor.configurator.DiffCoverageConfigurator
 import dev.coretide.plugin.armor.configurator.IntegrationTestsConfigurator
 import dev.coretide.plugin.armor.configurator.KoverConfigurator
+import dev.coretide.plugin.armor.configurator.KtlintConfigurator
 import dev.coretide.plugin.armor.configurator.SonarqubeConfigurator
 import dev.coretide.plugin.armor.configurator.VeracodeConfigurator
 import dev.coretide.plugin.armor.util.LogUtil
@@ -44,6 +45,7 @@ object TaskCreator {
         var tiers: ArmorInfoTask.Tiers? = null
         if (project.plugins.hasPlugin(JavaBasePlugin::class.java)) {
             createQuickBuildTask(project)
+            if (extension.noPrintln.enabled.get()) createNoPrintlnTask(project)
             val buildTier = tasksPresent(project, extension.checks.build.get(), defaultBuildTier(extension), OPTIONAL_DEFAULT_TASKS)
             val ciTier = tasksPresent(project, extension.checks.ci.get(), defaultCiTier(project, extension), OPTIONAL_CI_TASKS)
             if (buildTier.isNotEmpty()) {
@@ -65,6 +67,8 @@ object TaskCreator {
             if (extension.tests.integrationTests.get()) add(IntegrationTestsConfigurator.TASK_NAME)
             if (extension.spotbugs.enabled.get()) add("spotbugsMain")
             if (extension.detekt.enabled.get()) add(DetektConfigurator.taskName(extension))
+            if (extension.ktlint.enabled.get()) add(KtlintConfigurator.CHECK_TASK)
+            if (extension.noPrintln.enabled.get()) add(NoPrintlnTask.TASK_NAME)
             // With coverage.kover, Kotlin projects run Kover's tasks and Java-only projects JaCoCo's; each project
             // leaves out the ones it does not have.
             if (extension.coverage.kover.get()) addAll(KoverConfigurator.BUILD_TIER_TASKS)
@@ -84,6 +88,8 @@ object TaskCreator {
         setOf(
             DetektConfigurator.TASK_NAME,
             DetektConfigurator.TYPE_RESOLUTION_TASK,
+            KtlintConfigurator.CHECK_TASK,
+            NoPrintlnTask.TASK_NAME,
             ApiCompatibilityConfigurator.KOTLIN_ABI_CHECK_TASK,
             DiffCoverageTask.TASK_NAME,
             IntegrationTestsConfigurator.TASK_NAME,
@@ -131,6 +137,15 @@ object TaskCreator {
     private fun createScaffoldConfigsTask(project: Project) {
         project.tasks.register("armorScaffoldConfigs", ScaffoldConfigsTask::class.java) { task ->
             task.configDirectory.set(project.layout.projectDirectory.dir("config"))
+        }
+    }
+
+    private fun createNoPrintlnTask(project: Project) {
+        project.tasks.register(NoPrintlnTask.TASK_NAME, NoPrintlnTask::class.java) { task ->
+            task.projectDirectory.set(project.layout.projectDirectory)
+            task.sourceFiles.from(
+                project.fileTree(project.layout.projectDirectory.dir("src/main")) { tree -> tree.include("**/*.kt", "**/*.java") },
+            )
         }
     }
 

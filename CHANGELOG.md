@@ -3,6 +3,43 @@
 All notable changes to CodeArmor. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/), and while in alpha, a minor version may break things.
 
+## [0.6.0-alpha] - 2026-12-01
+
+ktlint joins the build tier, the per-class coverage rule now runs, with a baseline for the classes already below
+it, and `noPrintln` is there for libraries that must not print. [docs/settings.md](docs/settings.md) lists the new settings.
+
+### ⚠️ Behaviour changes
+- **`ktlintCheck` runs in `build` in Kotlin projects.** A formatting violation fails the build; rules come from
+  `.editorconfig`. `ktlint { enabled = false }` switches it off, and `ktlint { ignoreFailures = true }` reports without
+  failing. `./gradlew ktlintFormat` fixes what it can.
+- **The per-class coverage rule counts instructions, and it runs.** JaCoCo defaults the rule's `includes` to `*`, and
+  CodeArmor assigned it an empty list, which matches no class: until now `coverage { classMinimum }` never failed a
+  build, whatever its value. A class below it that is not in the baseline now fails
+  `jacocoTestCoverageVerification`. With the default `0.25`, a project with untested classes fails until it runs
+  `./gradlew armorCoverageBaseline`, or lowers `classMinimum`. Kover's per-class rule still counts lines.
+
+### Added
+- **`ktlint { }`**, with `enabled`, `toolVersion` (ktlint 1.8.0, the first release that parses Kotlin 2.2 syntax) and
+  `ignoreFailures`. It applies in projects that apply the Kotlin JVM plugin, and `ktlintCheck` joins the build tier.
+- **`armorCoverageBaseline`**, which writes the classes below `coverage { classMinimum }` to
+  `coverage { classBaselineFile }`, `config/coverage/class-coverage-baseline.txt` by default. JaCoCo's per-class rule
+  leaves them out and holds every other class to the minimum, including each class added later. The task refuses to
+  add a class to an existing baseline unless `-Parmor.baseline.allowGrowth=true` is passed, so regenerating after
+  coverage dropped cannot re-exempt what regressed; it drops a class that now meets the minimum.
+- **`noPrintln { enabled = true }`**, off by default. The `noPrintln` task, in the build tier, fails the build when a
+  `.kt` or `.java` file in `src/main` calls `println` or `print` (Kotlin) or uses `System.out` or `System.err`, naming
+  each file and line. Comments are skipped, and so are test sources. Meant for libraries, which should log instead.
+- **A warning in `armorInfo`** when `gitHooks { enabled = false }` and a CodeArmor hook is still installed.
+
+### Changed
+- **`armorUninstallGitHooks` stays when `gitHooks { enabled = false }`.** The hooks a build installed earlier kept
+  running, and nothing could remove them once the setting was off. `armorInstallGitHooks` is still left out.
+
+### Deprecated
+- **`ktlint = false`, `ktlintVersion`, `ktlintIgnoreFailures` and `coverageClassBaselineFile`**, the flat forms of the
+  new settings. They still work until 1.0.0, and the build log says what to write instead: `ktlint { enabled = false }`,
+  `ktlint { toolVersion = "…" }`, `ktlint { ignoreFailures = … }` and `coverage { classBaselineFile = "…" }`.
+
 ## [0.5.0-alpha] - 2026-10-01
 
 The settings move into blocks, as Gradle properties, in a shape meant to last to 1.0: `coverage { minimum = 0.8 }`.
@@ -473,6 +510,7 @@ The first release built for Gradle 9. It changes when checks and git hooks run, 
   wiring, project type detection, git hooks and git-derived versions, published to Maven Central and
   the Gradle Plugin Portal.
 
+[0.6.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.5.0-alpha...0.6.0-alpha
 [0.5.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.4.0-alpha...0.5.0-alpha
 [0.4.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.3.0-alpha...0.4.0-alpha
 [0.3.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.2.0-alpha...0.3.0-alpha

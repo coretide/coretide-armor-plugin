@@ -11,6 +11,7 @@
 package dev.coretide.plugin.armor.configurator
 
 import dev.coretide.plugin.armor.CodeArmorExtension
+import dev.coretide.plugin.armor.task.CoverageBaselineTask
 import dev.coretide.plugin.armor.util.ExclusionUtil
 import dev.coretide.plugin.armor.util.ExclusionUtil.generateJacocoVerificationExclusions
 import dev.coretide.plugin.armor.util.LogUtil
@@ -50,6 +51,18 @@ object JacocoConfigurator {
             project.files(task.classDirectories.files.map { directory -> project.fileTree(directory).exclude(exclusions) }),
         )
     }
+
+    const val ALLOW_GROWTH_PROPERTY = "armor.baseline.allowGrowth"
+
+    private fun classBaseline(
+        project: Project,
+        extension: CodeArmorExtension,
+    ): List<String> =
+        project.providers
+            .fileContents(project.layout.projectDirectory.file(extension.coverage.classBaselineFile))
+            .asText
+            .map { text -> text.lines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() } }
+            .getOrElse(emptyList())
 
     fun configureJacoco(
         project: Project,
@@ -92,10 +105,10 @@ object JacocoConfigurator {
                     }
                     rules.rule { rule ->
                         rule.element = "CLASS"
-                        rule.excludes = generateJacocoVerificationExclusions(extension)
-                        rule.includes = extension.coverage.inclusions.get()
+                        rule.excludes = generateJacocoVerificationExclusions(extension) + classBaseline(project, extension)
+                        extension.coverage.inclusions.get().takeIf { it.isNotEmpty() }?.let { rule.includes = it }
                         rule.limit { limit ->
-                            limit.counter = "LINE"
+                            limit.counter = "INSTRUCTION"
                             limit.minimum = extension.coverage.classMinimum.get().toBigDecimal()
                         }
                     }
@@ -103,6 +116,14 @@ object JacocoConfigurator {
                 verification.doLast {
                     LogUtil.verbose("✅ JaCoCo coverage verification completed")
                 }
+            }
+            project.tasks.register(CoverageBaselineTask.TASK_NAME, CoverageBaselineTask::class.java) { task ->
+                task.dependsOn("jacocoTestReport")
+                task.report.from(project.layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
+                task.baseline.set(project.layout.projectDirectory.file(extension.coverage.classBaselineFile))
+                task.classMinimum.set(extension.coverage.classMinimum)
+                task.allowGrowth.set(project.providers.gradleProperty(ALLOW_GROWTH_PROPERTY).map { it == "true" }.orElse(false))
+                task.projectName.set(project.name)
             }
         }
     }

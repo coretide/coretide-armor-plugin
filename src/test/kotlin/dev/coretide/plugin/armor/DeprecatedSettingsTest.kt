@@ -29,6 +29,7 @@ class DeprecatedSettingsTest {
         armor.kover = true
         armor.coverageMinimum = 0.8
         armor.coverageClassMinimum = 0.7
+        armor.coverageClassBaselineFile = "baseline.txt"
         armor.coverageInclusions = mutableListOf("core")
         armor.coverageExclusions.add("Dto")
         armor.coverageIncludeDefaultExclusions = false
@@ -49,6 +50,9 @@ class DeprecatedSettingsTest {
         armor.spotbugsConfig.effort.set("MIN")
         armor.setDetekt(false)
         armor.detektTypeResolution = true
+        armor.setKtlint(false)
+        armor.ktlintVersion = "1.9.0"
+        armor.ktlintIgnoreFailures = true
         armor.setOwasp(false)
         armor.owaspFailBuildOnCVSS = 7.0
         armor.owaspSuppressionFile = "suppressions.xml"
@@ -82,6 +86,7 @@ class DeprecatedSettingsTest {
             assertEquals(true, kover.get())
             assertEquals(0.8, minimum.get())
             assertEquals(0.7, classMinimum.get())
+            assertEquals("baseline.txt", classBaselineFile.get())
             assertEquals(listOf("core"), inclusions.get())
             assertEquals(listOf("Dto"), exclusions.get())
             assertEquals(false, defaultExclusions.get())
@@ -105,6 +110,7 @@ class DeprecatedSettingsTest {
         assertEquals("MIN", armor.spotbugs.effort.get())
         assertEquals(false, armor.detekt.enabled.get())
         assertEquals(true, armor.detekt.typeResolution.get())
+        assertEquals(listOf(false, "1.9.0", true), with(armor.ktlint) { listOf(enabled.get(), toolVersion.get(), ignoreFailures.get()) })
         with(armor.owasp) {
             assertEquals(false, enabled.get())
             assertEquals(7.0, failBuildOnCvss.get())

@@ -11,7 +11,7 @@ public fun slugify(title: String): String =
 /** A slug, cut to at most [maxLength] characters at a word boundary. */
 public fun slugify(
     title: String,
-    maxLength: Int,
+    maxLength: Int
 ): String {
     require(maxLength > 0) { "maxLength must be positive: $maxLength" }
     val slug = slugify(title)

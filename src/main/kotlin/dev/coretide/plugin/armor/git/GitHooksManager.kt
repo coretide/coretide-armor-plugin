@@ -48,6 +48,10 @@ object GitHooksManager {
             task.conventionalCommitTypes.set(extension.gitHooks.conventionalCommitTypes)
             task.secretScan.set(extension.secretScan)
         }
+        registerUninstallTask(project)
+    }
+
+    fun registerUninstallTask(project: Project) {
         project.tasks.register("armorUninstallGitHooks", UninstallGitHooksTask::class.java) { task ->
             task.gradleRootDirectory.set(project.rootDir)
         }

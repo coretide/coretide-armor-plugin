@@ -57,6 +57,10 @@ abstract class ArmorInfoTask : DefaultTask() {
     @get:Input
     abstract val expectedHooks: ListProperty<String>
 
+    /** Whether git hooks are switched off, so a hook CodeArmor installed earlier is one the build no longer wants. */
+    @get:Input
+    abstract val hooksDisabled: Property<Boolean>
+
     /** Whether the pre-commit hook scans for secrets, which needs gitleaks. */
     @get:Input
     abstract val secretScan: Property<Boolean>
@@ -69,6 +73,7 @@ abstract class ArmorInfoTask : DefaultTask() {
         description = "🛡️ Prints what CodeArmor checks here: the check tiers, the tools, and what needs attention"
         expectedHooks.convention(emptyList())
         secretScan.convention(false)
+        hooksDisabled.convention(false)
     }
 
     @TaskAction
@@ -87,8 +92,16 @@ abstract class ArmorInfoTask : DefaultTask() {
     private fun hookWarnings(): List<String> {
         val hooks = expectedHooks.get()
         val root = gitRootDirectory.orNull?.asFile
-        if (hooks.isEmpty() || root == null) return emptyList()
+        if (root == null || (hooks.isEmpty() && !hooksDisabled.get())) return emptyList()
         val repository = GitRepository.locate(execOperations, root) ?: return emptyList()
+        if (hooksDisabled.get()) {
+            val installed = GitHooksManager.HOOKS.filter { GitHooksManager.isManagedByCodeArmor(File(repository.hooksDir, it)) }
+            if (installed.isEmpty()) return emptyList()
+            return listOf(
+                "gitHooks { enabled = false }, but CodeArmor hooks are still installed: ${installed.joinToString()}, " +
+                    "and they still run. Run ./gradlew armorUninstallGitHooks",
+            )
+        }
         // A hook from CodeArmor 0.1.x is replaced on the next install, so it counts as missing.
         val missing =
             hooks.filterNot { name ->
@@ -143,9 +156,13 @@ abstract class ArmorInfoTask : DefaultTask() {
                 val setup by lazy { render(project, extension, kind, tiers, module, repository, modules) }
                 task.lines.set(project.provider { setup.first })
                 task.warnings.set(project.provider { setup.second })
-                if (repository && extension.gitHooks.enabled.get()) {
+                if (repository) {
                     task.gitRootDirectory.set(project.rootDir)
-                    task.expectedHooks.set(project.provider { expectedHooks(extension) })
+                    if (extension.gitHooks.enabled.get()) {
+                        task.expectedHooks.set(project.provider { expectedHooks(extension) })
+                    } else {
+                        task.hooksDisabled.set(true)
+                    }
                 }
                 if (repository) task.secretScan.set(extension.secretScan)
             }
@@ -234,9 +251,8 @@ abstract class ArmorInfoTask : DefaultTask() {
             val kotlin = project.plugins.hasPlugin(KOTLIN_JVM_PLUGIN_ID)
             val minimum = percent(extension.coverage.minimum.get())
             val classMinimum = percent(extension.coverage.classMinimum.get())
-            // JaCoCo's overall rule counts instructions, its default; the per-class rule and Kover's count lines.
             val versions = extension.toolVersions
-            val jacoco = "JaCoCo ${versions.jacoco.get()}: at least $minimum of instructions, $classMinimum of lines per class"
+            val jacoco = "JaCoCo ${versions.jacoco.get()}: at least $minimum of instructions, $classMinimum of instructions per class"
 
             if (extension.spotbugs.enabled.get()) {
                 val baseline = project.file(extension.spotbugs.baselineFile.get()).takeIf { it.isFile }
@@ -262,12 +278,18 @@ abstract class ArmorInfoTask : DefaultTask() {
                 kotlin -> on += "detekt ${DetektConfigurator.DETEKT_VERSION}" + if (extension.detekt.typeResolution.get()) ", with type resolution (detektMain)" else ""
                 else -> off += "detekt: no Kotlin here"
             }
+            when {
+                !extension.ktlint.enabled.get() -> plainOff += "ktlint"
+                kotlin -> on += "ktlint ${extension.ktlint.toolVersion.get()}" + if (extension.ktlint.ignoreFailures.get()) ", reporting only" else ""
+                else -> off += "ktlint: no Kotlin here"
+            }
             if (extension.compilation.errorProne.get() || extension.compilation.nullAway.get()) {
                 on += "Error Prone ${versions.errorProne.get()}" +
                     if (extension.compilation.nullAway.get()) ", with NullAway ${versions.nullAway.get()}" else ""
             } else {
                 plainOff += "Error Prone"
             }
+            if (extension.noPrintln.enabled.get()) on += "noPrintln: src/main must not print to stdout or stderr"
             if (extension.tests.integrationTests.get()) on += "Integration tests: src/integrationTest, in build" else plainOff += "integration tests"
             if (extension.compilation.strict.get()) on += "Strict compilation: warnings fail the build" else plainOff += "strict compilation"
             if (extension.mutationTesting.enabled.get()) {

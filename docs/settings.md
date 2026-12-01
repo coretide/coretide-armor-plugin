@@ -33,7 +33,8 @@ setting is listed, with its default.
 | `enabled` | Boolean | `true` | Measures coverage, with JaCoCo or Kover, and verifies it in the build tier. |
 | `kover` | Boolean | `false` | Kover instead of JaCoCo in Kotlin projects. Java projects keep JaCoCo. |
 | `minimum` | Double | `0.3` | The share of instructions (lines, with Kover) tests must cover, from 0 to 1. |
-| `classMinimum` | Double | `0.25` | The share of lines tests must cover in each class. |
+| `classMinimum` | Double | `0.25` | The share of instructions (lines, with Kover) tests must cover in each class. JaCoCo leaves out the classes in `classBaselineFile`. |
+| `classBaselineFile` | String | `config/coverage/class-coverage-baseline.txt` | The classes already below `classMinimum`, one per line, which JaCoCo's per-class rule leaves out. Written by `armorCoverageBaseline`. Used when it exists. |
 | `inclusions` | List | empty | Class patterns to measure; empty measures every class. |
 | `exclusions` | List | empty | Class patterns to leave out, besides the defaults, matched anywhere in a class name or as a package. |
 | `defaultExclusions` | Boolean | `true` | Leaves out entry points, configuration and generated code, as `logExclusionInfo` lists them. |
@@ -101,6 +102,14 @@ setting is listed, with its default.
 | `enabled` | Boolean | `true` | detekt 2.0 (an alpha, the only release that reads current Kotlin), in projects that apply the Kotlin JVM plugin. |
 | `typeResolution` | Boolean | `false` | `detektMain`, with type resolution, instead of `detekt`. Slower; more rules run. |
 
+## `ktlint`
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `enabled` | Boolean | `true` | ktlint, in projects that apply the Kotlin JVM plugin: `ktlintCheck` is in the build tier, so `check` fails on a violation, and `ktlintFormat` fixes them. Rules come from `.editorconfig`. |
+| `toolVersion` | String | `1.8.0` | The ktlint release. Earlier ones cannot parse Kotlin 2.2 syntax. |
+| `ignoreFailures` | Boolean | `false` | Reports violations without failing the build. |
+
 ## `owasp`
 
 | Setting | Type | Default | What it does |
@@ -130,6 +139,12 @@ setting is listed, with its default.
 | `baseline` | String | unset | A released version, `1.4.0` or `group:name:1.4.0`, that `armorApiCheck` checks binary compatibility against. |
 | `kotlinAbiValidation` | Boolean | `false` | The Kotlin Gradle plugin's ABI validation for Kotlin libraries, in the build tier. |
 
+## `noPrintln`
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `enabled` | Boolean | `false` | `noPrintln`, in the build tier: fails the build when `src/main` writes to stdout or stderr (`println`, `print`, `System.out`, `System.err`). Test sources are not scanned. For libraries; an application that prints on purpose leaves it off. |
+
 ## `sonarqube`
 
 | Setting | Type | Default | What it does |
@@ -146,7 +161,7 @@ setting is listed, with its default.
 
 | Setting | Type | Default | What it does |
 |---|---|---|---|
-| `enabled` | Boolean | `true` | Registers `armorInstallGitHooks` and `armorUninstallGitHooks`. Nothing is installed until they run. |
+| `enabled` | Boolean | `true` | Registers `armorInstallGitHooks`. Nothing is installed until it runs. `armorUninstallGitHooks` stays when this is `false`, and `armorInfo` warns about a hook still installed. |
 | `prePush` | Boolean | `true` | A pre-push hook that runs `checks.prePush` and blocks a push when it fails. |
 | `conventionalCommits` | Boolean | `false` | A commit-msg hook that rejects messages that are not Conventional Commits. |
 | `conventionalCommitTypes` | List | `feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert` | The types a commit message may start with. |
