@@ -67,7 +67,7 @@ abstract class NoPrintlnTask : DefaultTask() {
                 inBlockComment = code.second
                 val text = code.first
                 val hit = SYSTEM_STREAM.containsMatchIn(text) || (kotlin && KOTLIN_PRINT.containsMatchIn(text) && !DECLARATION.containsMatchIn(text))
-                if (hit) "${file.relativeTo(root).path}:${index + 1}  ${line.trim()}" else null
+                if (hit) "${file.relativeTo(root).invariantSeparatorsPath}:${index + 1}  ${line.trim()}" else null
             }
         }
 
