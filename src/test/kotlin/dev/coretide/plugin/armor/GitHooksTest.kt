@@ -372,4 +372,24 @@ class GitHooksTest {
 
         assertContains(result.output, "not inside a git work tree")
     }
+
+    @Test
+    fun `with hooks switched off, a hook installed earlier is reported and armorUninstallGitHooks removes it`(
+        @TempDir dir: File,
+    ) {
+        val hooks = gitProject(dir)
+        installHooks(dir)
+        dir.resolve("build.gradle.kts").let { it.writeText(it.readText().replace(hooksEnabled.trim(), "")) }
+        val environment = ArmorTestFixture.isolatedGitEnvironment
+
+        val info = ArmorTestFixture.runWithEnvironment(dir, "armorInfo", set = environment).output
+        assertContains(info, "gitHooks { enabled = false }, but CodeArmor hooks are still installed: pre-push")
+        assertContains(info, "Run ./gradlew armorUninstallGitHooks")
+        assertFalse(ArmorTestFixture.runWithEnvironment(dir, "tasks", "--all", set = environment).output.contains("armorInstallGitHooks"))
+
+        ArmorTestFixture.runWithEnvironment(dir, "armorUninstallGitHooks", set = environment)
+
+        assertFalse(hooks.resolve("pre-push").exists(), "the hook is still installed")
+        assertFalse(ArmorTestFixture.runWithEnvironment(dir, "armorInfo", set = environment).output.contains("still installed"))
+    }
 }

@@ -147,6 +147,7 @@ dependencies {
     implementation("org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:7.3.1.8318")
     implementation("org.owasp:dependency-check-gradle:12.2.2")
     implementation("dev.detekt:detekt-gradle-plugin:2.0.0-alpha.6")
+    implementation("org.jlleitschuh.gradle:ktlint-gradle:12.1.2")
     implementation("org.gradle:test-retry-gradle-plugin:1.6.6")
     implementation("org.jetbrains.kotlinx:kover-gradle-plugin:0.9.10")
     implementation("info.solidsoft.gradle.pitest:gradle-pitest-plugin:1.19.0")

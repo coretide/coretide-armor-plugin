@@ -10,7 +10,7 @@
 
 > **Comprehensive code quality and security plugin for Java/Kotlin projects**
 
-> ⚠️ **Status:** Alpha — This plugin is under active development (version: 0.5.0-alpha). Expect breaking changes and frequent updates until 1.0.0.
+> ⚠️ **Status:** Alpha — This plugin is under active development (version: 0.6.0-alpha). Expect breaking changes and frequent updates until 1.0.0.
 
 CodeArmor is a powerful Gradle plugin that integrates multiple code quality and security tools into a unified, easy-to-use solution. It provides automated project detection, intelligent configuration, and optimized development workflows for both single-module and multi-module projects.
 
@@ -74,6 +74,18 @@ Starting with version 0.1.4-alpha, CodeArmor no longer includes Spotless or Chec
 
 ---
 
+## 🆕 What's New in 0.6.0-alpha
+
+- 🎨 **ktlint**: `ktlintCheck` runs in `build` in Kotlin projects, and `ktlintFormat` fixes what it can. Settings are in
+  [`ktlint { }`](docs/settings.md#ktlint).
+- 📉 **A per-class coverage gate that runs**: `coverage { classMinimum }` never failed a build before, and now counts
+  instructions. `armorCoverageBaseline` lists the classes already below it, so only new code has to meet it.
+- 🚫 **`noPrintln { enabled = true }`**, opt-in: fails the build when `src/main` writes to stdout or stderr.
+- 🪝 **`armorUninstallGitHooks` stays** when git hooks are switched off, and `armorInfo` warns about a hook still
+  installed. See the [changelog](CHANGELOG.md), including the behaviour changes.
+
+---
+
 ## 🆕 What's New in 0.5.0-alpha
 
 - 🧱 **Settings in blocks**: `coverage { minimum = 0.8 }`, `owasp { nvdApiKey = providers.environmentVariable("NVD_API_KEY") }`.
@@ -102,7 +114,7 @@ is deprecated. See the [changelog](CHANGELOG.md), including [upgrading from 0.4.
 Add the plugin to your `build.gradle.kts`:
 ```kotlin
 plugins {
-  id("dev.coretide.plugin.armor") version "0.5.0-alpha"
+  id("dev.coretide.plugin.armor") version "0.6.0-alpha"
 }
 ```
 
@@ -147,6 +159,11 @@ codeArmor {
     }
 
     spotbugs { enabled = true }
+    ktlint {
+        enabled = true                        // Kotlin formatting, from .editorconfig
+        toolVersion = "1.8.0"
+        ignoreFailures = false
+    }
     detekt {
         enabled = true                        // Kotlin projects only
         typeResolution = false                // detektMain instead of detekt
@@ -389,7 +406,8 @@ codeArmor {
     coverage {
         enabled = true
         minimum = 0.80                        // Overall coverage threshold
-        classMinimum = 0.75                   // Per-class coverage threshold
+        classMinimum = 0.75                   // Per-class coverage threshold, in instructions
+        classBaselineFile = "config/coverage/class-coverage-baseline.txt"  // Classes already below it
         inclusions = listOf("com/example/**")
         exclusions = listOf("Dto", "legacy")  // Anywhere in a class name, or a package name
         defaultExclusions = true              // Entry points, configuration and generated code
@@ -406,6 +424,13 @@ metamodel classes), matched as a whole class-name suffix or package, and a neste
 `exclusions` adds your own, matched anywhere in a class name or as a package name: `"Dto"` leaves out
 `UserDto`, and `"legacy"` the `legacy` package. The same exclusions apply to the reports, coverage verification,
 Kover and SonarQube; `./gradlew logExclusionInfo` shows them.
+
+**Adopting `classMinimum`:** a class below it that is not in the baseline fails
+`jacocoTestCoverageVerification`, which counts instructions. `./gradlew armorCoverageBaseline` lists the classes
+already below it in `classBaselineFile`; JaCoCo leaves those out, and every other class, including each one added
+later, must meet the minimum. Commit the file and shrink it over time: the task drops a class that now meets the
+minimum, and refuses to add one unless `-Parmor.baseline.allowGrowth=true` is passed. Kover's per-class rule counts
+lines and has no baseline.
 
 With JaCoCo on, CodeArmor also sets up the test tasks:
 - **Runner:** a test task still on Gradle's default runner (JUnit 4) runs on the JUnit Platform. A task that
@@ -530,6 +555,21 @@ files), which you then point `spotbugs { excludeFile }` and `owasp { suppression
 SpotBugs also writes a SARIF report (`sarifReports = true`, the default), for GitHub code scanning; see
 [Code Scanning](#code-scanning).
 
+
+#### ktlint (Kotlin)
+```kotlin
+codeArmor {
+    ktlint {
+        enabled = true                        // On by default in projects that apply the Kotlin JVM plugin
+        toolVersion = "1.8.0"
+        ignoreFailures = false                // Report violations without failing the build
+    }
+}
+```
+[ktlint](https://pinterest.github.io/ktlint/) checks Kotlin formatting. `ktlintCheck` joins the local tier, so
+`./gradlew build` fails on a violation, and `./gradlew ktlintFormat` fixes what it can. Rules come from
+`.editorconfig`. ktlint 1.8.0 is the first release that parses Kotlin 2.2 syntax such as multi-dollar string
+interpolation; an older `toolVersion` fails with "failed to parse file" on code the compiler accepts.
 
 #### detekt (Kotlin)
 ```kotlin

@@ -22,6 +22,7 @@ import dev.coretide.plugin.armor.configurator.ErrorProneConfigurator
 import dev.coretide.plugin.armor.configurator.IntegrationTestsConfigurator
 import dev.coretide.plugin.armor.configurator.JacocoConfigurator
 import dev.coretide.plugin.armor.configurator.KoverConfigurator
+import dev.coretide.plugin.armor.configurator.KtlintConfigurator
 import dev.coretide.plugin.armor.configurator.MutationTestingConfigurator
 import dev.coretide.plugin.armor.configurator.OwaspConfigurator
 import dev.coretide.plugin.armor.configurator.ResourceConfigurator
@@ -57,6 +58,7 @@ object ConfiguratorUtil {
         MutationTestingConfigurator.configure(project, extension)
         if (extension.spotbugs.enabled.get()) SpotbugsConfigurator.configureSpotbugs(project, extension)
         DetektConfigurator.configure(project, extension)
+        KtlintConfigurator.configure(project, extension)
         if (extension.owasp.enabled.get()) OwaspConfigurator.configureOwasp(project, extension)
         DependencyHealthConfigurator.configure(project, extension, projectType)
         ApiCompatibilityConfigurator.configure(project, extension, projectType)

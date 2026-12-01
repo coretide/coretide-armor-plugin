@@ -50,6 +50,8 @@ class CodeArmorPlugin : Plugin<Project> {
             extension.deprecations.messages().forEach { LogUtil.essential("⚠️ CodeArmor: $it") }
             if (extension.gitHooks.enabled.get()) {
                 GitHooksManager.registerTasks(project, extension)
+            } else {
+                GitHooksManager.registerUninstallTask(project)
             }
             CodeStatsManager.configure(project, extension)
             if (extension.versionFromGit.get()) {

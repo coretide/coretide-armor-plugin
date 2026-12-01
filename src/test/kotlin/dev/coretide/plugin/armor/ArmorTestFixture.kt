@@ -17,7 +17,7 @@ import org.gradle.testkit.runner.GradleRunner
 /**
  * Builds throwaway Gradle projects on disk and runs the armor plugin against them via TestKit.
  *
- * Every fixture disables git hooks and git-derived versioning by default: the temp directories
+ * Every fixture disables ktlint, git hooks and git-derived versioning by default: the temp directories
  * are not git repositories, and leaving those on makes assertions depend on the host's git state.
  */
 object ArmorTestFixture {
@@ -64,6 +64,7 @@ object ArmorTestFixture {
                 // Fixtures are not git repositories; these would otherwise shell out to git.
                 gitHooks { enabled = false }
                 versionFromGit = false
+                ktlint { enabled = false }
             $armorConfig
             }
 

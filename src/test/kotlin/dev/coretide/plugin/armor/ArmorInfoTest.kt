@@ -45,7 +45,7 @@ class ArmorInfoTest {
         assertContains(output, "  build, through codeQuality: spotbugsMain, jacocoTestReport, jacocoTestCoverageVerification, armorDiffCoverage")
         assertContains(output, "  CI, through fullAnalysis: dependencyCheckAnalyze, dependencyUpdates, armorLicenseReport")
         assertContains(output, "  ✅ SpotBugs 4.10.3")
-        assertContains(output, "  ✅ JaCoCo 0.8.15: at least 30% of instructions, 25% of lines per class")
+        assertContains(output, "  ✅ JaCoCo 0.8.15: at least 30% of instructions, 25% of instructions per class")
         assertContains(output, "  ✅ Diff coverage: reports only")
         assertContains(output, "  ➖ detekt: no Kotlin here")
         assertContains(output, "  ➖ SonarQube: no server configured")

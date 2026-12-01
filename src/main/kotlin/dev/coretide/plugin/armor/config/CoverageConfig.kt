@@ -39,11 +39,13 @@ abstract class CoverageConfig
         /** `minimum = 0.8` in a Groovy build script, where a decimal is a BigDecimal, which a Double property refuses. */
         fun setMinimum(value: Number) = minimum.set(value.toDouble())
 
-        /** The share of lines tests must cover in each class, from 0 to 1. */
+        /** The share of instructions (of lines, with Kover) tests must cover in each class, from 0 to 1. */
         val classMinimum: Property<Double> = objects.property(Double::class.java)
 
         /** `classMinimum = 0.8` in a Groovy build script, where a decimal is a BigDecimal, which a Double property refuses. */
         fun setClassMinimum(value: Number) = classMinimum.set(value.toDouble())
+
+        abstract val classBaselineFile: Property<String>
 
         /** Class patterns to measure; empty measures every class. */
         abstract val inclusions: ListProperty<String>

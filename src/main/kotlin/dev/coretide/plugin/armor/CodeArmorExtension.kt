@@ -19,8 +19,10 @@ import dev.coretide.plugin.armor.config.Deprecations
 import dev.coretide.plugin.armor.config.DetektConfig
 import dev.coretide.plugin.armor.config.DiffCoverageConfig
 import dev.coretide.plugin.armor.config.GitHooksConfig
+import dev.coretide.plugin.armor.config.KtlintConfig
 import dev.coretide.plugin.armor.config.LibraryApiConfig
 import dev.coretide.plugin.armor.config.MutationTestingConfig
+import dev.coretide.plugin.armor.config.NoPrintlnConfig
 import dev.coretide.plugin.armor.config.OwaspConfig
 import dev.coretide.plugin.armor.config.SonarqubeConfig
 import dev.coretide.plugin.armor.config.SpotBugsConfig
@@ -79,6 +81,7 @@ abstract class CodeArmorExtension
                 kover.convention(false)
                 minimum.convention(0.30)
                 classMinimum.convention(0.25)
+                classBaselineFile.convention("config/coverage/class-coverage-baseline.txt")
                 defaultExclusions.convention(true)
             }
 
@@ -137,6 +140,13 @@ abstract class CodeArmorExtension
                 typeResolution.convention(false)
             }
 
+        val ktlint: KtlintConfig =
+            objects.newInstance(KtlintConfig::class.java, deprecations).apply {
+                enabled.convention(true)
+                toolVersion.convention(KtlintConfig.DEFAULT_TOOL_VERSION)
+                ignoreFailures.convention(false)
+            }
+
         /** OWASP Dependency-Check; see [OwaspConfig]. */
         val owasp: OwaspConfig =
             objects.newInstance(OwaspConfig::class.java, deprecations).apply {
@@ -160,6 +170,11 @@ abstract class CodeArmorExtension
         val libraryApi: LibraryApiConfig =
             objects.newInstance(LibraryApiConfig::class.java).apply {
                 kotlinAbiValidation.convention(false)
+            }
+
+        val noPrintln: NoPrintlnConfig =
+            objects.newInstance(NoPrintlnConfig::class.java).apply {
+                enabled.convention(false)
             }
 
         /** SonarQube; see [SonarqubeConfig]. */
@@ -216,8 +231,8 @@ abstract class CodeArmorExtension
         internal fun disallowChanges() {
             listOf(projectType, logLevel, secretScan, versionFromGit, resourceProcessing).forEach { it.disallowChanges() }
             listOf(
-                coverage, diffCoverage, tests, mutationTesting, compilation, spotbugs, detekt, owasp, dependencyHealth,
-                libraryApi, sonarqube, gitHooks, checks, codeStats, toolVersions,
+                coverage, diffCoverage, tests, mutationTesting, compilation, spotbugs, detekt, ktlint, owasp, dependencyHealth,
+                libraryApi, noPrintln, sonarqube, gitHooks, checks, codeStats, toolVersions,
             ).forEach { block ->
                 block.javaClass.methods
                     .filter { it.parameterCount == 0 && HasConfigurableValue::class.java.isAssignableFrom(it.returnType) }
@@ -241,11 +256,15 @@ abstract class CodeArmorExtension
 
         fun detekt(action: Action<DetektConfig>) = action.execute(detekt)
 
+        fun ktlint(action: Action<KtlintConfig>) = action.execute(ktlint)
+
         fun owasp(action: Action<OwaspConfig>) = action.execute(owasp)
 
         fun dependencyHealth(action: Action<DependencyHealthConfig>) = action.execute(dependencyHealth)
 
         fun libraryApi(action: Action<LibraryApiConfig>) = action.execute(libraryApi)
+
+        fun noPrintln(action: Action<NoPrintlnConfig>) = action.execute(noPrintln)
 
         fun sonarqube(action: Action<SonarqubeConfig>) = action.execute(sonarqube)
 
@@ -324,6 +343,20 @@ abstract class CodeArmorExtension
         var detektTypeResolution: Boolean
             get() = detekt.typeResolution.get()
             set(value) = moved("detektTypeResolution", "detekt", "typeResolution", value, detekt.typeResolution)
+
+        @Deprecated("Use ktlint { enabled = … }; 1.0.0 removes ktlint = true|false.")
+        @Suppress("DEPRECATION")
+        fun setKtlint(enabled: Boolean) = ktlint.assign(enabled)
+
+        @Deprecated("Use ktlint { toolVersion = … }; 1.0.0 removes ktlintVersion.")
+        var ktlintVersion: String
+            get() = ktlint.toolVersion.get()
+            set(value) = moved("ktlintVersion", "ktlint", "toolVersion", value, ktlint.toolVersion)
+
+        @Deprecated("Use ktlint { ignoreFailures = … }; 1.0.0 removes ktlintIgnoreFailures.")
+        var ktlintIgnoreFailures: Boolean
+            get() = ktlint.ignoreFailures.get()
+            set(value) = moved("ktlintIgnoreFailures", "ktlint", "ignoreFailures", value, ktlint.ignoreFailures)
 
         @Deprecated("Use owasp { enabled = … }; 1.0.0 removes owasp = true|false.")
         @Suppress("DEPRECATION")
@@ -417,6 +450,11 @@ abstract class CodeArmorExtension
         var coverageClassMinimum: Double
             get() = coverage.classMinimum.get()
             set(value) = moved("coverageClassMinimum", "coverage", "classMinimum", value, coverage.classMinimum)
+
+        @Deprecated("Use coverage { classBaselineFile = … }; 1.0.0 removes coverageClassBaselineFile.")
+        var coverageClassBaselineFile: String
+            get() = coverage.classBaselineFile.get()
+            set(value) = moved("coverageClassBaselineFile", "coverage", "classBaselineFile", value, coverage.classBaselineFile)
 
         @Deprecated("Use coverage { inclusions = … }; 1.0.0 removes coverageInclusions.")
         var coverageInclusions: MutableList<String>
