@@ -3,6 +3,23 @@
 All notable changes to CodeArmor. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/), and while in alpha, a minor version may break things.
 
+## [0.7.0-alpha] - Unreleased
+
+The coverage gates can count lines or branches instead of instructions, so a project can hold itself to a line
+coverage figure.
+
+### Added
+- **`coverage { counter }`**, one of `CoverageCounter.INSTRUCTION`, `LINE` or `BRANCH`. It sets what
+  `coverage { minimum }`, `coverage { classMinimum }` and `armorCoverageBaseline` count: JaCoCo's overall rule, its
+  per-class rule, and the classes the baseline lists. The baseline file's header and the task's messages name the unit.
+  Unset, nothing changes: JaCoCo counts instructions and Kover counts lines. `armorInfo` prints the unit.
+- **Kover honours `counter`**, through its `LINE`, `INSTRUCTION` and `BRANCH` coverage units, for both rules.
+
+### Changed
+- A class with no branches has no `BRANCH` counter, so with `counter = BRANCH` no minimum applies to it.
+- After changing `counter`, regenerate the baseline with `./gradlew armorCoverageBaseline
+  -Parmor.baseline.allowGrowth=true`: it lists the classes below `classMinimum` in the new unit.
+
 ## [0.6.0-alpha] - 2026-12-01
 
 ktlint joins the build tier, the per-class coverage rule now runs, with a baseline for the classes already below
@@ -510,6 +527,7 @@ The first release built for Gradle 9. It changes when checks and git hooks run, 
   wiring, project type detection, git hooks and git-derived versions, published to Maven Central and
   the Gradle Plugin Portal.
 
+[0.7.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.6.0-alpha...0.7.0-alpha
 [0.6.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.5.0-alpha...0.6.0-alpha
 [0.5.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.4.0-alpha...0.5.0-alpha
 [0.4.0-alpha]: https://github.com/coretide/coretide-armor-plugin/compare/0.3.0-alpha...0.4.0-alpha

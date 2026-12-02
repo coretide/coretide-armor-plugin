@@ -252,7 +252,9 @@ abstract class ArmorInfoTask : DefaultTask() {
             val minimum = percent(extension.coverage.minimum.get())
             val classMinimum = percent(extension.coverage.classMinimum.get())
             val versions = extension.toolVersions
-            val jacoco = "JaCoCo ${versions.jacoco.get()}: at least $minimum of instructions, $classMinimum of instructions per class"
+            val jacocoUnit = extension.coverage.effectiveCounter(kover = false).label
+            val koverUnit = extension.coverage.effectiveCounter(kover = true).label
+            val jacoco = "JaCoCo ${versions.jacoco.get()}: at least $minimum of $jacocoUnit, $classMinimum of $jacocoUnit per class"
 
             if (extension.spotbugs.enabled.get()) {
                 val baseline = project.file(extension.spotbugs.baselineFile.get()).takeIf { it.isFile }
@@ -262,7 +264,7 @@ abstract class ArmorInfoTask : DefaultTask() {
                 plainOff += "SpotBugs"
             }
             when {
-                KoverConfigurator.usesKover(project, extension) -> on += "Kover: at least $minimum of lines, $classMinimum per class"
+                KoverConfigurator.usesKover(project, extension) -> on += "Kover: at least $minimum of $koverUnit, $classMinimum per class"
                 extension.coverage.kover.get() -> on += "$jacoco (coverage { kover = true }, but no Kotlin here)"
                 extension.coverage.enabled.get() -> on += jacoco
                 else -> plainOff += "coverage"

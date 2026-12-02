@@ -10,7 +10,7 @@
 
 > **Comprehensive code quality and security plugin for Java/Kotlin projects**
 
-> ⚠️ **Status:** Alpha — This plugin is under active development (version: 0.6.0-alpha). Expect breaking changes and frequent updates until 1.0.0.
+> ⚠️ **Status:** Alpha — This plugin is under active development (version: 0.7.0-alpha). Expect breaking changes and frequent updates until 1.0.0.
 
 CodeArmor is a powerful Gradle plugin that integrates multiple code quality and security tools into a unified, easy-to-use solution. It provides automated project detection, intelligent configuration, and optimized development workflows for both single-module and multi-module projects.
 
@@ -74,6 +74,15 @@ Starting with version 0.1.4-alpha, CodeArmor no longer includes Spotless or Chec
 
 ---
 
+## 🆕 What's New in 0.7.0-alpha
+
+- 📏 **`coverage { counter }`**: the coverage gates count `INSTRUCTION`, `LINE` or `BRANCH`. A library that must have 95%
+  of its lines covered, and 80% in each class, says `counter = CoverageCounter.LINE`; the overall minimum, the
+  per-class minimum and `armorCoverageBaseline` all follow it. Unset, nothing changes: JaCoCo counts instructions, Kover
+  lines. See [Coverage](#jacoco-coverage).
+
+---
+
 ## 🆕 What's New in 0.6.0-alpha
 
 - 🎨 **ktlint**: `ktlintCheck` runs in `build` in Kotlin projects, and `ktlintFormat` fixes what it can. Settings are in
@@ -114,7 +123,7 @@ is deprecated. See the [changelog](CHANGELOG.md), including [upgrading from 0.4.
 Add the plugin to your `build.gradle.kts`:
 ```kotlin
 plugins {
-  id("dev.coretide.plugin.armor") version "0.6.0-alpha"
+  id("dev.coretide.plugin.armor") version "0.7.0-alpha"
 }
 ```
 
@@ -406,7 +415,8 @@ codeArmor {
     coverage {
         enabled = true
         minimum = 0.80                        // Overall coverage threshold
-        classMinimum = 0.75                   // Per-class coverage threshold, in instructions
+        classMinimum = 0.75                   // Per-class coverage threshold
+        counter = CoverageCounter.INSTRUCTION // What both thresholds count: INSTRUCTION, LINE or BRANCH
         classBaselineFile = "config/coverage/class-coverage-baseline.txt"  // Classes already below it
         inclusions = listOf("com/example/**")
         exclusions = listOf("Dto", "legacy")  // Anywhere in a class name, or a package name
@@ -418,6 +428,25 @@ codeArmor {
 }
 ```
 
+**Gating on lines (or branches):** `counter` chooses what `minimum`, `classMinimum` and `armorCoverageBaseline` count.
+A library held to 95% of its lines overall and 80% in each class:
+```kotlin
+import dev.coretide.plugin.armor.enumeration.CoverageCounter
+
+codeArmor {
+    coverage {
+        counter = CoverageCounter.LINE
+        minimum = 0.95
+        classMinimum = 0.80
+    }
+}
+```
+Unset, JaCoCo counts instructions and Kover counts lines, as in 0.6.0. `BRANCH` counts the outcomes of `if`, `when`
+and `switch`; a class with no branches has none to count, and no minimum applies to it. Kover honours the setting too,
+with its `LINE`, `INSTRUCTION` and `BRANCH` coverage units. Change `counter` and the baseline changes with it: run
+`./gradlew armorCoverageBaseline -Parmor.baseline.allowGrowth=true` once, because a class below the minimum in lines may
+not have been below it in instructions, and the baseline file's header says which unit it was written for.
+
 The default exclusions leave out only entry points (`*Application`, `*ApplicationKt`), configuration
 (`*Config`, `*Configuration`) and generated code (`generated` packages, MapStruct's `*MapperImpl`, JPA's `*_`
 metamodel classes), matched as a whole class-name suffix or package, and a nested class with its outer class.
@@ -426,11 +455,11 @@ metamodel classes), matched as a whole class-name suffix or package, and a neste
 Kover and SonarQube; `./gradlew logExclusionInfo` shows them.
 
 **Adopting `classMinimum`:** a class below it that is not in the baseline fails
-`jacocoTestCoverageVerification`, which counts instructions. `./gradlew armorCoverageBaseline` lists the classes
+`jacocoTestCoverageVerification`, which counts `counter` (instructions, unless set). `./gradlew armorCoverageBaseline` lists the classes
 already below it in `classBaselineFile`; JaCoCo leaves those out, and every other class, including each one added
 later, must meet the minimum. Commit the file and shrink it over time: the task drops a class that now meets the
 minimum, and refuses to add one unless `-Parmor.baseline.allowGrowth=true` is passed. Kover's per-class rule counts
-lines and has no baseline.
+`counter` (lines, unless set) and has no baseline.
 
 With JaCoCo on, CodeArmor also sets up the test tasks:
 - **Runner:** a test task still on Gradle's default runner (JUnit 4) runs on the JUnit Platform. A task that

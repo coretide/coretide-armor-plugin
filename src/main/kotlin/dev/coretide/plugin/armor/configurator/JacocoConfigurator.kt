@@ -11,6 +11,7 @@
 package dev.coretide.plugin.armor.configurator
 
 import dev.coretide.plugin.armor.CodeArmorExtension
+import dev.coretide.plugin.armor.enumeration.CoverageCounter
 import dev.coretide.plugin.armor.task.CoverageBaselineTask
 import dev.coretide.plugin.armor.util.ExclusionUtil
 import dev.coretide.plugin.armor.util.ExclusionUtil.generateJacocoVerificationExclusions
@@ -97,9 +98,11 @@ object JacocoConfigurator {
                 // The classes the report leaves out, left out of the overall minimum too. Until 0.5.0 only the
                 // per-class rule skipped them, so an untested main class dragged the whole project below it.
                 excludeFrom(project, verification, ExclusionUtil.generateJacocoReportExclusions(extension))
+                val counter = extension.coverage.effectiveCounter(kover = false).name
                 verification.violationRules { rules ->
                     rules.rule { rule ->
                         rule.limit { limit ->
+                            limit.counter = counter
                             limit.minimum = extension.coverage.minimum.get().toBigDecimal()
                         }
                     }
@@ -108,7 +111,7 @@ object JacocoConfigurator {
                         rule.excludes = generateJacocoVerificationExclusions(extension) + classBaseline(project, extension)
                         extension.coverage.inclusions.get().takeIf { it.isNotEmpty() }?.let { rule.includes = it }
                         rule.limit { limit ->
-                            limit.counter = "INSTRUCTION"
+                            limit.counter = counter
                             limit.minimum = extension.coverage.classMinimum.get().toBigDecimal()
                         }
                     }
@@ -122,6 +125,7 @@ object JacocoConfigurator {
                 task.report.from(project.layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
                 task.baseline.set(project.layout.projectDirectory.file(extension.coverage.classBaselineFile))
                 task.classMinimum.set(extension.coverage.classMinimum)
+                task.counter.set(extension.coverage.counter.orElse(CoverageCounter.INSTRUCTION))
                 task.allowGrowth.set(project.providers.gradleProperty(ALLOW_GROWTH_PROPERTY).map { it == "true" }.orElse(false))
                 task.projectName.set(project.name)
             }

@@ -32,8 +32,9 @@ setting is listed, with its default.
 |---|---|---|---|
 | `enabled` | Boolean | `true` | Measures coverage, with JaCoCo or Kover, and verifies it in the build tier. |
 | `kover` | Boolean | `false` | Kover instead of JaCoCo in Kotlin projects. Java projects keep JaCoCo. |
-| `minimum` | Double | `0.3` | The share of instructions (lines, with Kover) tests must cover, from 0 to 1. |
-| `classMinimum` | Double | `0.25` | The share of instructions (lines, with Kover) tests must cover in each class. JaCoCo leaves out the classes in `classBaselineFile`. |
+| `counter` | `CoverageCounter` | unset | What `minimum`, `classMinimum` and `armorCoverageBaseline` count: `INSTRUCTION`, `LINE` or `BRANCH`. Unset, JaCoCo counts instructions and Kover counts lines. |
+| `minimum` | Double | `0.3` | The share of what `counter` counts that tests must cover, from 0 to 1. |
+| `classMinimum` | Double | `0.25` | The share of what `counter` counts that tests must cover in each class. JaCoCo leaves out the classes in `classBaselineFile`. |
 | `classBaselineFile` | String | `config/coverage/class-coverage-baseline.txt` | The classes already below `classMinimum`, one per line, which JaCoCo's per-class rule leaves out. Written by `armorCoverageBaseline`. Used when it exists. |
 | `inclusions` | List | empty | Class patterns to measure; empty measures every class. |
 | `exclusions` | List | empty | Class patterns to leave out, besides the defaults, matched anywhere in a class name or as a package. |

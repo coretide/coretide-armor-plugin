@@ -10,6 +10,7 @@
 
 package dev.coretide.plugin.armor.config
 
+import dev.coretide.plugin.armor.enumeration.CoverageCounter
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -17,7 +18,8 @@ import javax.inject.Inject
 
 /**
  * Test coverage, measured by JaCoCo, or by Kover in Kotlin projects with [kover]. `jacocoTestCoverageVerification`
- * (`koverVerify` with Kover), in the build tier, fails the build below [minimum] overall or [classMinimum] in a class.
+ * (`koverVerify` with Kover), in the build tier, fails the build below [minimum] overall or [classMinimum] in a class,
+ * counting what [counter] says.
  */
 abstract class CoverageConfig
     @Inject
@@ -33,19 +35,29 @@ abstract class CoverageConfig
          */
         abstract val kover: Property<Boolean>
 
-        /** The share of instructions (of lines, with Kover) tests must cover, from 0 to 1. */
+        /**
+         * What [minimum], [classMinimum] and `armorCoverageBaseline` count: [CoverageCounter.INSTRUCTION], `LINE` or
+         * `BRANCH`. Unset, JaCoCo counts instructions and Kover counts lines, as before this setting existed.
+         */
+        abstract val counter: Property<CoverageCounter>
+
+        /** The share of what [counter] counts that tests must cover, from 0 to 1. */
         val minimum: Property<Double> = objects.property(Double::class.java)
 
         /** `minimum = 0.8` in a Groovy build script, where a decimal is a BigDecimal, which a Double property refuses. */
         fun setMinimum(value: Number) = minimum.set(value.toDouble())
 
-        /** The share of instructions (of lines, with Kover) tests must cover in each class, from 0 to 1. */
+        /** The share of what [counter] counts that tests must cover in each class, from 0 to 1. */
         val classMinimum: Property<Double> = objects.property(Double::class.java)
 
         /** `classMinimum = 0.8` in a Groovy build script, where a decimal is a BigDecimal, which a Double property refuses. */
         fun setClassMinimum(value: Number) = classMinimum.set(value.toDouble())
 
         abstract val classBaselineFile: Property<String>
+
+        /** What the gates count: [counter], or the tool's own default when it is unset. */
+        fun effectiveCounter(kover: Boolean): CoverageCounter =
+            counter.orNull ?: if (kover) CoverageCounter.LINE else CoverageCounter.INSTRUCTION
 
         /** Class patterns to measure; empty measures every class. */
         abstract val inclusions: ListProperty<String>
