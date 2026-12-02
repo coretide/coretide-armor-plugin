@@ -20,8 +20,9 @@ import org.gradle.api.Project
 
 /**
  * Kover instead of JaCoCo (`coverage { kover = true }`) in Kotlin projects: JetBrains' coverage tool, which understands
- * Kotlin's inline functions and coroutines. The same thresholds and exclusions apply. Kover only measures
- * projects that apply the Kotlin JVM plugin, so Java-only projects keep JaCoCo.
+ * Kotlin's inline functions and coroutines. The same thresholds, exclusions and `coverage { counter }` apply, and
+ * Kover counts lines where that is unset. Kover only measures projects that apply the Kotlin JVM plugin, so Java-only
+ * projects keep JaCoCo.
  */
 object KoverConfigurator {
     const val PLUGIN_ID = "org.jetbrains.kotlinx.kover"
@@ -43,6 +44,7 @@ object KoverConfigurator {
         extension: CodeArmorExtension,
     ) {
         project.pluginManager.apply(PLUGIN_ID)
+        val unit = CoverageUnit.valueOf(extension.coverage.effectiveCounter(kover = true).name)
         project.extensions.configure(KoverProjectExtension::class.java) { kover ->
             kover.reports { reports ->
                 reports.filters { filters ->
@@ -53,12 +55,17 @@ object KoverConfigurator {
                     }
                 }
                 reports.verify { verify ->
-                    verify.rule { rule -> rule.minBound(percent(extension.coverage.minimum.get())) }
+                    verify.rule { rule ->
+                        rule.bound { bound ->
+                            bound.minValue.set(percent(extension.coverage.minimum.get()))
+                            bound.coverageUnits.set(unit)
+                        }
+                    }
                     verify.rule("classes") { rule ->
                         rule.groupBy.set(GroupingEntityType.CLASS)
                         rule.bound { bound ->
                             bound.minValue.set(percent(extension.coverage.classMinimum.get()))
-                            bound.coverageUnits.set(CoverageUnit.LINE)
+                            bound.coverageUnits.set(unit)
                         }
                     }
                 }

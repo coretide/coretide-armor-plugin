@@ -10,6 +10,7 @@
 
 package dev.coretide.plugin.armor.task
 
+import dev.coretide.plugin.armor.enumeration.CoverageCounter
 import dev.coretide.plugin.armor.util.LogUtil
 import dev.coretide.plugin.armor.util.XmlReports
 import org.gradle.api.DefaultTask
@@ -40,6 +41,9 @@ abstract class CoverageBaselineTask : DefaultTask() {
     abstract val classMinimum: Property<Double>
 
     @get:Input
+    abstract val counter: Property<CoverageCounter>
+
+    @get:Input
     abstract val allowGrowth: Property<Boolean>
 
     @get:Input
@@ -58,23 +62,24 @@ abstract class CoverageBaselineTask : DefaultTask() {
             return
         }
         val floor = classMinimum.get()
-        val below = classesBelow(source, floor)
+        val unit = counter.get()
+        val below = classesBelow(source, floor, unit)
         val target = baseline.get().asFile
         val previous = if (target.isFile) read(target) else null
         val added = previous?.let { below - it }.orEmpty()
         if (added.isNotEmpty() && !allowGrowth.get()) {
             throw GradleException(
                 "Refusing to grow the coverage baseline of ${projectName.get()}: these classes are newly below " +
-                    "${percent(floor)} of instructions:\n${added.sorted().joinToString("\n") { "  $it" }}\n" +
+                    "${percent(floor)} of ${unit.label}:\n${added.sorted().joinToString("\n") { "  $it" }}\n" +
                     "Cover them, or run again with -Parmor.baseline.allowGrowth=true to accept them on purpose.",
             )
         }
         target.parentFile.mkdirs()
-        target.writeText(render(below, floor))
+        target.writeText(render(below, floor, unit))
         val dropped = previous.orEmpty() - below
         LogUtil.essential(
             this,
-            "📉 ${projectName.get()}: ${below.size} classes below ${percent(floor)} of instructions are listed in ${target.path}" +
+            "📉 ${projectName.get()}: ${below.size} classes below ${percent(floor)} of ${unit.label} are listed in ${target.path}" +
                 if (dropped.isEmpty()) "" else ", and ${dropped.size} that now meet it were dropped",
         )
     }
@@ -82,9 +87,10 @@ abstract class CoverageBaselineTask : DefaultTask() {
     private fun render(
         classes: Set<String>,
         floor: Double,
+        unit: CoverageCounter,
     ): String =
         buildString {
-            appendLine("# Classes below ${percent(floor)} of instructions covered, which the per-class coverage gate leaves out.")
+            appendLine("# Classes below ${percent(floor)} of ${unit.label} covered, which the per-class coverage gate leaves out.")
             appendLine("# Every other class must meet it. Delete an entry once its class is covered; regenerate with")
             appendLine("# ./gradlew armorCoverageBaseline, which refuses to add a class unless -Parmor.baseline.allowGrowth=true.")
             classes.sorted().forEach { appendLine(it) }
@@ -105,19 +111,23 @@ abstract class CoverageBaselineTask : DefaultTask() {
         fun classesBelow(
             report: File,
             floor: Double,
+            counter: CoverageCounter = CoverageCounter.INSTRUCTION,
         ): Set<String> =
             XmlReports
                 .parse(report)
                 .getElementsByTagName("class")
                 .let { nodes -> (0 until nodes.length).map { nodes.item(it) as Element } }
-                .filter { clazz -> ratio(clazz)?.let { it < floor } == true }
+                .filter { clazz -> ratio(clazz, counter)?.let { it < floor } == true }
                 .map { it.getAttribute("name").replace('/', '.').replace('$', '.') }
                 .toSet()
 
-        private fun ratio(clazz: Element): Double? {
-            val instructions = XmlReports.children(clazz, "counter").firstOrNull { it.getAttribute("type") == "INSTRUCTION" } ?: return null
-            val missed = instructions.getAttribute("missed").toInt()
-            val covered = instructions.getAttribute("covered").toInt()
+        private fun ratio(
+            clazz: Element,
+            counter: CoverageCounter,
+        ): Double? {
+            val counted = XmlReports.children(clazz, "counter").firstOrNull { it.getAttribute("type") == counter.name } ?: return null
+            val missed = counted.getAttribute("missed").toInt()
+            val covered = counted.getAttribute("covered").toInt()
             return if (missed + covered == 0) null else covered.toDouble() / (missed + covered)
         }
     }
